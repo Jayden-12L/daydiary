@@ -490,7 +490,7 @@ const legacyDataKey='pulse.web.v1',defaultData=()=>({journal:[],notes:[{id:makeI
 const startupSync=(()=>{try{return JSON.parse(localStorage.getItem('pulse.sync'))||{}}catch(e){return{}}})();
 let storageKey=startupSync.uid?'pulse.web.v1.user.'+startupSync.uid:legacyDataKey;
 let accountHasLocalData=false,data;
-try{let raw=localStorage.getItem(storageKey);if(!raw&&startupSync.uid){raw=localStorage.getItem(legacyDataKey);if(raw){localStorage.setItem(storageKey,raw);localStorage.setItem(legacyDataKey,JSON.stringify(defaultData()))}}accountHasLocalData=!!raw;data=raw?JSON.parse(raw):defaultData()}catch(e){data=defaultData()}
+try{const raw=localStorage.getItem(storageKey);accountHasLocalData=!!raw;data=raw?JSON.parse(raw):defaultData()}catch(e){data=defaultData()}
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const day=()=>ymd(new Date()),isDay=s=>/^\d{4}-\d\d-\d\d$/.test(s),has=(a,d)=>(a||[]).includes(d);
 ['notes','tasks','habits','journal'].forEach(k=>{if(!Array.isArray(data[k]))data[k]=[]});
