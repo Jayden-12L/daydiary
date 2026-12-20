@@ -826,7 +826,7 @@ async function syncNow(){
 async function removeKoreanEntries(){
  if(!sync.uid||!sync.refresh){syncMsg('Sign into your account first.');return}
  if(busy){syncMsg('Please wait for the current sync to finish, then try again.');return}
- const hasKorean=v=>/[\\u1100-\\u11FF\\u3130-\\u318F\\uA960-\\uA97F\\uAC00-\\uD7AF]/.test(String(v||''));
+ const hasKorean=v=>/[\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uAC00-\uD7AF]/.test(String(v||''));
  const count=data.tasks.filter(x=>hasKorean(x.title)||hasKorean(x.tag)).length+data.habits.filter(x=>hasKorean(x.name)).length+data.notes.filter(x=>hasKorean(x.title)||hasKorean(x.body)).length+data.journal.filter(x=>hasKorean(x.body)||hasKorean(x.mood)).length;
  if(!count){syncMsg('No Korean-language entries found in this account.');return}
  if(!confirm('Remove '+count+' Korean-language entries from THIS signed-in account and sync the cleanup? Your mom’s separate account will not be changed.'))return;
