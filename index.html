@@ -813,10 +813,10 @@ async function syncNow(){
    const remote=norm(row.data);data={notes:remote.notes,tasks:remote.tasks,habits:remote.habits,journal:remote.journal,deletedTasks:remote.deletedTasks,deletedHabits:remote.deletedHabits};
    accountHasLocalData=true;persist();if(remote.customization)applySyncedCustomization(remote.customization);sync.last=rt;sync.dirty=false;saveSync()
   }else{
-   const remote=norm(row.data),merged=merge(remote,syncPayload()),changed=JSON.stringify(merged)!==JSON.stringify(remote);
-   data={notes:merged.notes,tasks:merged.tasks,habits:merged.habits,journal:merged.journal,deletedTasks:merged.deletedTasks,deletedHabits:merged.deletedHabits};
-   persist();if(merged.customization)applySyncedCustomization(merged.customization);
-   if(changed)await push();else{sync.last=rt;sync.dirty=false;saveSync()}
+   // The signed-in account's local data is authoritative. Do not merge cloud
+   // records into it: stale cross-account records can otherwise reappear.
+   persist();
+   await push();
   }
   if(sync.uid!==uid)return;
   render();syncMsg('Synced at '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))
