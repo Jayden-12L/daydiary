@@ -353,7 +353,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{
    </select>
   </div>
   <div class="account-guide-stack">
-  <div class="panel sync-card" id="syncPanel"><div class="panel-head"><h2>Sync &amp; account</h2></div><p class="small" style="margin:0 0 14px">Keep your DAYDIARY data backed up and available across devices.</p><div id="syncOut"><label class="small" for="syEmail">Email</label><input class="field" id="syEmail" type="email" placeholder="you@example.com" autocomplete="email"><label class="small" for="syPass">Password</label><input class="field" id="syPass" type="password" placeholder="At least 6 characters" autocomplete="current-password"><div class="addrow"><button class="primary" type="button" onclick="authGo('in')">Sign in</button><button class="secondary" type="button" onclick="authGo('up')">Create account</button></div></div><div id="syncIn" class="hidden"><p id="syncWho" class="small"></p><div class="addrow"><button class="primary" type="button" onclick="syncNow()">Sync now</button><button class="secondary" type="button" onclick="signOut()">Sign out</button></div><div class="addrow"><button class="secondary" type="button" onclick="removeKoreanEntries()">Remove Korean-language entries from this account</button></div></div><p id="syncMsg" class="small" role="status" aria-live="polite" style="margin:12px 0 0"></p><div class="addrow" style="margin-top:12px"><button class="secondary" type="button" onclick="exportData()">↓ Export backup</button><button class="secondary" type="button" onclick="document.getElementById('importFile').click()">↑ Import backup</button></div></div>
+  <div class="panel sync-card" id="syncPanel"><div class="panel-head"><h2>Sync &amp; account</h2></div><p class="small" style="margin:0 0 14px">Keep your DAYDIARY data backed up and available across devices.</p><div id="syncOut"><label class="small" for="syEmail">Email</label><input class="field" id="syEmail" type="email" placeholder="you@example.com" autocomplete="email"><label class="small" for="syPass">Password</label><input class="field" id="syPass" type="password" placeholder="At least 6 characters" autocomplete="current-password"><div class="addrow"><button class="primary" type="button" onclick="authGo('in')">Sign in</button><button class="secondary" type="button" onclick="authGo('up')">Create account</button></div></div><div id="syncIn" class="hidden"><p id="syncWho" class="small"></p><div class="addrow"><button class="primary" type="button" onclick="syncNow()">Sync now</button><button class="secondary" type="button" onclick="signOut()">Sign out</button></div></div><p id="syncMsg" class="small" role="status" aria-live="polite" style="margin:12px 0 0"></p><div class="addrow" style="margin-top:12px"><button class="secondary" type="button" onclick="exportData()">↓ Export backup</button><button class="secondary" type="button" onclick="document.getElementById('importFile').click()">↑ Import backup</button></div></div>
   <button class="manual-launch" type="button" onclick="toggleManual(true)"><span class="manual-launch-icon">ⓘ</span><span><strong>How to use DAYDIARY</strong><small>Open the complete guide</small></span><span class="manual-launch-arrow">›</span></button>
   </div>
   <div class="manual-overlay hidden" id="manualOverlay" role="dialog" aria-modal="true" aria-labelledby="manualTitle" onclick="if(event.target===this)toggleManual(false)">
@@ -823,25 +823,6 @@ async function syncNow(){
  }catch(e){if(sync.uid===uid)syncMsg(e.message)}
  finally{busy=false}
 }
-async function removeKoreanEntries(){
- if(!sync.uid||!sync.refresh){syncMsg('Sign into your account first.');return}
- if(busy){syncMsg('Please wait for the current sync to finish, then try again.');return}
- const hasKorean=v=>/[\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uAC00-\uD7AF]/.test(String(v||''));
- const count=data.tasks.filter(x=>hasKorean(x.title)||hasKorean(x.tag)).length+data.habits.filter(x=>hasKorean(x.name)).length+data.notes.filter(x=>hasKorean(x.title)||hasKorean(x.body)).length+data.journal.filter(x=>hasKorean(x.body)||hasKorean(x.mood)).length;
- if(!count){syncMsg('No Korean-language entries found in this account.');return}
- if(!confirm('Remove '+count+' Korean-language entries from THIS signed-in account and sync the cleanup? Your mom’s separate account will not be changed.'))return;
- busy=true;
- try{
-  data.tasks=data.tasks.filter(x=>!hasKorean(x.title)&&!hasKorean(x.tag));
-  data.habits=data.habits.filter(x=>!hasKorean(x.name));
-  data.notes=data.notes.filter(x=>!hasKorean(x.title)&&!hasKorean(x.body));
-  data.journal=data.journal.filter(x=>!hasKorean(x.body)&&!hasKorean(x.mood));
-  accountHasLocalData=true;persist();render();renderActivityCalendar();updateDailyScore();loadJournalDate();renderJournalHistory();
-  await push();
-  syncMsg('Removed '+count+' Korean-language entries from this account and synced.');
- }catch(e){syncMsg('Cleanup saved on this device, but cloud sync failed: '+e.message)}
- finally{busy=false}
-}
 async function authGo(mode){const email=$('syEmail').value.trim(),pw=$('syPass').value;if(!email||pw.length<6){syncMsg('Enter your email and a password of at least 6 characters.');return}syncMsg('Working…');try{const j=await sb(mode==='up'?'/auth/v1/signup':'/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password:pw})},false);if(!j.access_token){syncMsg('Check your email to confirm your account, then sign in.');return}persist();sync={};setSession(j);activateAccountStorage(j.user.id);$('syPass').value='';syncUI();await syncNow()}catch(e){syncMsg(e.message)}}
 function signOut(){persist();try{localStorage.setItem(customizationKey,JSON.stringify(customization))}catch(e){}sync={};saveSync();activateAccountStorage(null);syncUI();syncMsg('Signed out. This account’s data is saved separately on this device.')}
 
@@ -849,7 +830,7 @@ function syncUI(){const on=!!sync.refresh,out=$('syncOut'),inside=$('syncIn'),wh
 let viewId=null;
 function openNote(id){go('notes');viewId=id;renderNoteView()}
 function renderNoteView(){const n=viewId&&data.notes.find(x=>x.id===viewId);if(viewId&&!n)viewId=null;const v=!!n;['noteForm','noteSearch','notesPanel'].forEach(i=>$(i).classList.toggle('hidden',v));$('noteView').classList.toggle('hidden',!v);if(v)$('noteView').innerHTML=`<div class="note-title" style="font-size:20px;overflow-wrap:anywhere">${esc(n.title)}</div><div class="item-meta">${n.pin?'Pinned · ':''}${new Date(n.date).toLocaleDateString()}${n.edited?' · edited':''}</div><div style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.5;margin:16px 0">${n.body?esc(n.body):'<span class="small">No text in this note.</span>'}</div><div class="addrow" style="flex-wrap:wrap;margin-bottom:0"><button class="secondary" onclick="go('notes')">All notes</button><button class="secondary" onclick="editNote('${n.id}')">Edit</button><button class="secondary" onclick="pinNote('${n.id}')">${n.pin?'Unpin':'Pin'}</button><button class="secondary" onclick="delNote('${n.id}')">Delete</button></div>`}
-Object.assign(window,{toggleManual,toggleProgressInfo,shiftActivityMonth,selectActivityDate,go,addNote,editNote,cancelEdit,delNote,renderNotes,renderSearch,addTask,toggleTask,delTask,toggleHabit,delHabit,exportData,importData,toggleTheme,pinNote,startFocus,startCustomFocus,pauseFocus,resumeFocus,dismissFocusComplete,stopFocus,authGo,signOut,syncNow,removeKoreanEntries,openNote});
+Object.assign(window,{toggleManual,toggleProgressInfo,shiftActivityMonth,selectActivityDate,go,addNote,editNote,cancelEdit,delNote,renderNotes,renderSearch,addTask,toggleTask,delTask,toggleHabit,delHabit,exportData,importData,toggleTheme,pinNote,startFocus,startCustomFocus,pauseFocus,resumeFocus,dismissFocusComplete,stopFocus,authGo,signOut,syncNow,openNote});
 [[noteTitle,'Note title'],[noteBody,'Note text'],[noteSearch,'Search notes'],[taskInput,'New task'],].forEach(([el,l])=>el.setAttribute('aria-label',l));
 document.querySelector('.tab.active').setAttribute('aria-current','page');setTheme(document.documentElement.dataset.theme||'light');applyCustomization();
 const now=new Date();updateGreeting();today.textContent=now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});$('journalDate').value=day();render();renderActivityCalendar();updateDailyScore();let savedView='home';try{const candidate=localStorage.getItem('pulse.lastView');if(candidate&&document.getElementById(candidate)?.classList.contains('view'))savedView=candidate}catch(e){}if(savedView!=='home')go(savedView);loadJournalDate();renderJournalHistory();
