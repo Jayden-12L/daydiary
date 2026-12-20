@@ -793,8 +793,36 @@ function activateAccountStorage(uid){
  try{customization=JSON.parse(localStorage.getItem(customizationKey)||'{}')||{}}catch(e){customization={}}
  persist();applyCustomization();render();renderActivityCalendar();updateDailyScore();loadJournalDate();renderJournalHistory();
 }
-async function push(){const ts=Date.now();await sb('/rest/v1/pulse_data',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:sync.uid,data:syncPayload(),updated_at:new Date(ts).toISOString()})});accountHasLocalData=true;persist();sync.last=ts;sync.dirty=false;saveSync()}
-async function syncNow(){if(!sync.refresh||busy)return;busy=true;try{const row=(await sb('/rest/v1/pulse_data?select=data,updated_at&user_id=eq.'+sync.uid))[0],rt=row?Date.parse(row.updated_at):0;if(!row)await push();else if(!accountHasLocalData){const remote=norm(row.data);data={notes:remote.notes,tasks:remote.tasks,habits:remote.habits,journal:remote.journal,deletedTasks:remote.deletedTasks,deletedHabits:remote.deletedHabits};accountHasLocalData=true;persist();if(remote.customization)applySyncedCustomization(remote.customization);sync.last=rt;sync.dirty=false;saveSync()}else{const remote=norm(row.data),merged=merge(remote,syncPayload()),changed=JSON.stringify(merged)!==JSON.stringify(remote);data={notes:merged.notes,tasks:merged.tasks,habits:merged.habits,journal:merged.journal,deletedTasks:merged.deletedTasks,deletedHabits:merged.deletedHabits};persist();if(merged.customization)applySyncedCustomization(merged.customization);if(changed)await push();else{sync.last=rt;sync.dirty=false;saveSync()}}render();syncMsg('Synced at '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}catch(e){syncMsg(e.message)}busy=false}
+async function push(){
+ const uid=sync.uid;if(!uid||!sync.refresh)return;
+ const ts=Date.now(),payload=syncPayload(),key=storageKey;
+ await sb('/rest/v1/pulse_data',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:uid,data:payload,updated_at:new Date(ts).toISOString()})});
+ if(sync.uid!==uid)return;
+ accountHasLocalData=true;try{localStorage.setItem(key,JSON.stringify(data))}catch(e){}
+ sync.last=ts;sync.dirty=false;saveSync()
+}
+async function syncNow(){
+ if(!sync.refresh||busy)return;
+ const uid=sync.uid;busy=true;
+ try{
+  const row=(await sb('/rest/v1/pulse_data?select=data,updated_at&user_id=eq.'+uid))[0];
+  if(sync.uid!==uid)return;
+  const rt=row?Date.parse(row.updated_at):0;
+  if(!row)await push();
+  else if(!accountHasLocalData){
+   const remote=norm(row.data);data={notes:remote.notes,tasks:remote.tasks,habits:remote.habits,journal:remote.journal,deletedTasks:remote.deletedTasks,deletedHabits:remote.deletedHabits};
+   accountHasLocalData=true;persist();if(remote.customization)applySyncedCustomization(remote.customization);sync.last=rt;sync.dirty=false;saveSync()
+  }else{
+   const remote=norm(row.data),merged=merge(remote,syncPayload()),changed=JSON.stringify(merged)!==JSON.stringify(remote);
+   data={notes:merged.notes,tasks:merged.tasks,habits:merged.habits,journal:merged.journal,deletedTasks:merged.deletedTasks,deletedHabits:merged.deletedHabits};
+   persist();if(merged.customization)applySyncedCustomization(merged.customization);
+   if(changed)await push();else{sync.last=rt;sync.dirty=false;saveSync()}
+  }
+  if(sync.uid!==uid)return;
+  render();syncMsg('Synced at '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))
+ }catch(e){if(sync.uid===uid)syncMsg(e.message)}
+ finally{busy=false}
+}
 async function authGo(mode){const email=$('syEmail').value.trim(),pw=$('syPass').value;if(!email||pw.length<6){syncMsg('Enter your email and a password of at least 6 characters.');return}syncMsg('Working…');try{const j=await sb(mode==='up'?'/auth/v1/signup':'/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password:pw})},false);if(!j.access_token){syncMsg('Check your email to confirm your account, then sign in.');return}persist();sync={};setSession(j);activateAccountStorage(j.user.id);$('syPass').value='';syncUI();await syncNow()}catch(e){syncMsg(e.message)}}
 function signOut(){persist();try{localStorage.setItem(customizationKey,JSON.stringify(customization))}catch(e){}sync={};saveSync();activateAccountStorage(null);syncUI();syncMsg('Signed out. This account’s data is saved separately on this device.')}
 
