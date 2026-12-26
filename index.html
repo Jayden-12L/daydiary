@@ -522,7 +522,7 @@ function delTask(id){del('tasks',id,'Task')}
 function taskHTML(t){const od=!t.done&&t.due&&t.due<day(),P=['','Low','Medium','High'][t.pri||0],meta=[P&&P+' priority',t.tag&&'#'+t.tag,t.time].filter(Boolean).map(esc).join(' · ');return `<div class="task"><button class="check ${t.done?'done':''}" onclick="toggleTask('${t.id}')" aria-pressed="${!!t.done}" aria-label="Done: ${esc(t.title)}">${t.done?'✓':''}</button><div class="item-main"><div class="item-title ${t.done?'done-text':''}">${esc(t.title)}</div>${t.due?`<div class="task-date ${od?'overdue-t':''}">${od?'Overdue · ':''}${new Date(t.due+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}</div>`:''}${meta?`<div class="task-date ${t.pri===3&&!t.done?'overdue-t':''}">${meta}</div>`:''}</div><button class="delete" onclick="delTask('${t.id}')" aria-label="Delete ${esc(t.title)}">×</button></div>`}
 function toggleHabit(id,k){k=k||day();const h=data.habits.find(x=>x.id===id);if(!h)return;h.days=h.days||[];has(h.days,k)?h.days=h.days.filter(x=>x!==k):h.days.push(k);h.updated=Date.now();save()}
 function delHabit(id){del('habits',id,'Habit')}
-function render(){const open=sortT(data.tasks.filter(t=>!t.done)),od=open.filter(t=>t.due&&t.due<day()).length,done=data.habits.filter(h=>has(h.days,day())).length,pct=data.habits.length?Math.round(done/data.habits.length*100):0;
+function render(){const open=sortT(data.tasks.filter(t=>!t.done)),od=open.filter(t=>t.due&&t.due<day()).length,scheduledHabits=data.habits.filter(h=>habitScheduledOn(h,day())),done=scheduledHabits.filter(h=>has(h.days,day())).length,pct=scheduledHabits.length?Math.round(done/scheduledHabits.length*100):0;
 taskCount.textContent=open.length;$('taskHint').textContent=od?od+' overdue':'One step at a time';habitCount.textContent=`${done}/${data.habits.length}`;if(progressPct)progressPct.textContent=pct+'%';if(progressBar)progressBar.style.width=pct+'%';if(progressLabel)progressLabel.textContent=`${done} of ${data.habits.length} habits completed today`;taskTotal.textContent=data.tasks.length;
 homeTasks.innerHTML=open.length?open.slice(0,5).map(taskHTML).join(''):'<div class="empty">You’re all caught up. Add a task whenever something comes to mind.</div>';
 homeNotes.innerHTML=data.notes.length?sortN(data.notes).slice(0,3).map(n=>`<div class="note" role="button" tabindex="0" onclick="openNote('${n.id}')" onkeydown="if(event.key==='Enter')openNote('${n.id}')"><div class="item-main"><div class="note-title">${esc(n.title)}</div><div class="note-body">${esc(n.body)}</div></div></div>`).join(''):'<div class="empty">Your notes will show up here.</div>';
@@ -531,7 +531,7 @@ tasksList.innerHTML=shown.length?shown.map(taskHTML).join(''):'<div class="empty
 const ft=$('focusTask'),fv=ft.value;ft.innerHTML='<option value="">No specific task</option>'+open.map(t=>`<option value="${t.id}">${esc(t.title)}</option>`).join('');if(open.some(t=>t.id===fv))ft.value=fv;renderActivityCalendar();updateDailyScore();
 $('progressTaskTotal').textContent=data.tasks.length;
 $('progressTasksList').innerHTML=data.tasks.length?sortT(data.tasks).map(taskHTML).join(''):'<div class="empty">Your tasks will appear here. Add one in Planner.</div>';
-habitsList.innerHTML=data.habits.length?data.habits.map(h=>{const st=streak(h),completed=(h.days||[]).length;return `<div class="habit"><div class="item-main"><div class="item-title">${esc(h.name)}</div><div class="item-meta">${completed} days completed · ${st} current streak</div></div><button class="delete" type="button" onclick="delHabit('${h.id}')" aria-label="Delete habit: ${esc(h.name)}" title="Delete habit">×</button></div>`}).join(''):'<div class="empty">Your habits will appear here. Add one in New Events.</div>'
+habitsList.innerHTML=data.habits.length?data.habits.map(h=>{const st=streak(h),completed=(h.days||[]).length;return `<div class="habit"><div class="item-main"><div class="item-title">${esc(h.name)}</div><div class="item-meta">${habitScheduleLabel(h)} · ${completed} days completed · ${st} current streak</div></div><button class="delete" type="button" onclick="delHabit('${h.id}')" aria-label="Delete habit: ${esc(h.name)}" title="Delete habit">×</button></div>`}).join(''):'<div class="empty">Your habits will appear here. Add one in New Events.</div>'
 if(document.activeElement!==noteSearch)renderNotes();renderNoteView();if($('globalSearch'))renderSearch();
 const taskDay=t=>String(t.due||'').slice(0,10);
 const openTasks=sortT(data.tasks.filter(t=>!t.done));
@@ -539,7 +539,7 @@ const dueToday=openTasks.filter(t=>taskDay(t)===day());
 const tasksScheduledToday=data.tasks.filter(t=>taskDay(t)===day());
 const doneTodayTasks=tasksScheduledToday.filter(t=>t.done).length;
 const tasksTodayPct=tasksScheduledToday.length?Math.round(doneTodayTasks/tasksScheduledToday.length*100):0;
-const completedHabits=data.habits.filter(h=>has(h.days,day())).length;
+const scheduledHabits=data.habits.filter(h=>habitScheduledOn(h,day()));const completedHabits=scheduledHabits.filter(h=>has(h.days,day())).length;
 const dailyActivity=activityForDate(day());
 const dailyTotal=dailyActivity.total;
 const dailyDone=dailyActivity.completed;
@@ -550,7 +550,7 @@ $('dashTasksDoneLabel').textContent=tasksScheduledToday.length+' task'+(tasksSch
 $('dashTasksDoneBar').style.width=tasksTodayPct+'%';
 $('dashTasksDonePercent').textContent=tasksTodayPct+'% complete';
 $('dashTasksDoneTrack').setAttribute('aria-valuenow',tasksTodayPct);
-$('dashHabitsDone').textContent=completedHabits+'/'+data.habits.length;
+$('dashHabitsDone').textContent=completedHabits+'/'+scheduledHabits.length;
 $('dashProgressPercent').textContent=dailyPct+'%';
 $('dashRingNumber').textContent=dailyPct+'%';
 $('dashProgressRing').style.background='conic-gradient(var(--green) '+dailyPct+'%,var(--soft) '+dailyPct+'%)';
@@ -559,7 +559,7 @@ $('dashProgressSummary').textContent=dailyTotal?(dailyPct===100?'Everything for 
 $('dashProgressDetail').textContent=data.tasks.filter(t=>t.done&&taskDay(t)===day()).length+' tasks and '+completedHabits+' habits completed today';
 $('dashTasksPanel').querySelector('h2').textContent=dueToday.length?'Today\'s tasks':'Your tasks';
 $('dashTodayTasks').innerHTML=(dueToday.length?dueToday:openTasks).length?(dueToday.length?dueToday:openTasks).slice(0,5).map(taskHTML).join(''):'<div class="empty">No open tasks yet. Add one in Planner.</div>';
-$('dashStreaks').innerHTML=data.habits.length?data.habits.map(h=>{const n=streak(h),on=has(h.days,day());return '<div class="habit"><button class="check '+(on?'done':'')+'" onclick="toggleHabit(\''+h.id+'\')" aria-pressed="'+on+'" aria-label="Done today: '+esc(h.name)+'">'+(on?'✓':'')+'</button><div class="item-main"><div class="item-title">'+esc(h.name)+'</div><div class="item-meta">'+(n?n+' day streak':'Start a streak today')+' · '+(h.days||[]).length+' total days</div></div></div>'}).join(''):'<div class="empty">Add your first habit in Progress.</div>';
+$('dashStreaks').innerHTML=scheduledHabits.length?scheduledHabits.map(h=>{const n=streak(h),on=has(h.days,day());return '<div class="habit"><button class="check '+(on?'done':'')+'" onclick="toggleHabit(\''+h.id+'\')" aria-pressed="'+on+'" aria-label="Done today: '+esc(h.name)+'">'+(on?'✓':'')+'</button><div class="item-main"><div class="item-title">'+esc(h.name)+'</div><div class="item-meta">'+(n?n+' day streak':'Start a streak today')+' · '+(h.days||[]).length+' total days</div></div></div>'}).join(''):'<div class="empty">No habits scheduled for today.</div>';
 const upcoming=sortT(data.tasks.filter(t=>!t.done&&t.due&&t.due>day())).filter(t=>{const d=new Date(t.due+'T12:00:00'),now=new Date();const limit=new Date();limit.setDate(limit.getDate()+7);return d<=limit}).slice(0,5);
 $('dashUpcoming').innerHTML=upcoming.length?upcoming.map(t=>'<div class="task"><div class="item-main"><div class="item-title">'+esc(t.title)+'</div><div class="task-date">'+new Date(t.due+'T12:00:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})+'</div></div></div>').join(''):'<div class="empty">No upcoming deadlines in the next 7 days.</div>';
 }
@@ -599,6 +599,7 @@ function habitScheduledOn(h,date){
  const schedule=h.schedule||'daily',days=h.scheduleDays||[],weekday=new Date(date+'T12:00:00').getDay();
  return schedule==='daily'||schedule==='weekdays'&&weekday>=1&&weekday<=5||schedule==='weekends'&&(weekday===0||weekday===6)||schedule==='custom'&&days.includes(weekday);
 }
+function habitScheduleLabel(h){const schedule=h.schedule||'daily',days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];if(schedule==='weekdays')return 'Every weekday';if(schedule==='weekends')return 'Every weekend';if(schedule==='custom')return (h.scheduleDays||[]).map(d=>days[d]).join(', ')||'No days selected';return 'Every day'}
 function activityForDate(date){
  const habits=data.habits.filter(h=>habitScheduledOn(h,date));
  const tasks=data.tasks.filter(t=>String(t.due||'').slice(0,10)===date);
