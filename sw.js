@@ -1,4 +1,4 @@
-const CACHE_NAME='daydiary-shell-v3';
+const CACHE_NAME='daydiary-shell-v4';
 const CORE_ASSETS=['./','./manifest.json','./icon.svg','./apple-touch-icon.png'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(CORE_ASSETS)));
